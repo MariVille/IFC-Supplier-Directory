@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IFC Supplier Directory</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; color: #1a1a2e; min-height: 100vh; }
+
+  header { background: #1a1a2e; padding: 20px 24px; display: flex; align-items: center; gap: 12px; }
+  header h1 { color: #fff; font-size: 18px; font-weight: 600; letter-spacing: 0.5px; }
+  header span { color: #a0aec0; font-size: 13px; }
+  .logo { background: #e8b84b; color: #1a1a2e; font-weight: 800; font-size: 13px; padding: 6px 10px; border-radius: 6px; letter-spacing: 1px; }
+
+  .search-bar { background: #fff; border-bottom: 1px solid #e2e8f0; padding: 16px 24px; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+  .search-wrap { max-width: 700px; margin: 0 auto; position: relative; }
+  .search-wrap input { width: 100%; padding: 12px 16px 12px 44px; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 15px; outline: none; transition: border-color 0.2s; background: #f8fafc; }
+  .search-wrap input:focus { border-color: #e8b84b; background: #fff; }
+  .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #a0aec0; font-size: 18px; }
+  .search-hint { margin-top: 8px; font-size: 12px; color: #a0aec0; text-align: center; }
+
+  .filter-bar { max-width: 960px; margin: 12px auto 0; padding: 0 24px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .filter-btn { background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 5px 14px; font-size: 12px; font-weight: 600; color: #718096; cursor: pointer; transition: all 0.15s; }
+  .filter-btn:hover { border-color: #e8b84b; color: #1a1a2e; }
+  .filter-btn.active { background: #1a1a2e; color: #e8b84b; border-color: #1a1a2e; }
+
+  .stats { max-width: 960px; margin: 12px auto 0; padding: 0 24px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .stat { background: #fff; border-radius: 8px; padding: 10px 16px; font-size: 12px; color: #718096; border: 1px solid #e2e8f0; }
+  .stat strong { color: #1a1a2e; font-size: 16px; display: block; }
+
+  .results { max-width: 960px; margin: 16px auto 32px; padding: 0 24px; }
+  .result-count { font-size: 12px; color: #718096; margin-bottom: 10px; }
+
+  .card { background: #fff; border-radius: 10px; border: 1px solid #e2e8f0; margin-bottom: 10px; overflow: hidden; transition: box-shadow 0.15s; }
+  .card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+  .card-header { padding: 14px 18px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .supplier-num { background: #1a1a2e; color: #e8b84b; font-weight: 700; font-size: 12px; padding: 4px 8px; border-radius: 6px; font-family: monospace; white-space: nowrap; min-width: 32px; text-align: center; }
+  .supplier-name { font-weight: 600; font-size: 15px; flex: 1; }
+  .supplier-sub { font-size: 12px; color: #718096; }
+  .terms-badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 700; white-space: nowrap; background: #ebf8ff; color: #2b6cb0; border: 1px solid #bee3f8; }
+  .terms-badge.unknown { background: #fff5f5; color: #c53030; border-color: #fed7d7; }
+  .terms-badge.eom { background: #f0fff4; color: #276749; border-color: #c6f6d5; }
+  .terms-badge.prepaid { background: #fffff0; color: #744210; border-color: #fefcbf; }
+  .chevron { color: #a0aec0; font-size: 12px; transition: transform 0.2s; }
+  .card.open .chevron { transform: rotate(180deg); }
+
+  .card-body { display: none; padding: 0 18px 16px; border-top: 1px solid #f0f2f5; }
+  .card.open .card-body { display: block; }
+
+  .detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 14px; }
+  .detail-item label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #a0aec0; font-weight: 600; display: block; margin-bottom: 4px; }
+  .detail-item .val { font-size: 13px; color: #2d3748; }
+  .detail-item.full { grid-column: 1 / -1; }
+
+  .terms-highlight { background: #ebf8ff; border: 1px solid #bee3f8; border-radius: 8px; padding: 10px 14px; margin-top: 14px; }
+  .terms-highlight label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #2b6cb0; font-weight: 700; display: block; margin-bottom: 4px; }
+  .terms-highlight .val { font-size: 15px; font-weight: 700; color: #1a365d; }
+
+  .edit-btn { background: none; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 10px; font-size: 11px; color: #718096; cursor: pointer; margin-top: 12px; transition: all 0.15s; }
+  .edit-btn:hover { border-color: #e8b84b; color: #1a1a2e; background: #fefce8; }
+  .save-btn { background: #1a1a2e; border: none; border-radius: 6px; padding: 4px 10px; font-size: 11px; color: #e8b84b; cursor: pointer; margin-top: 12px; margin-left: 6px; font-weight: 600; }
+  .cancel-btn { background: none; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 10px; font-size: 11px; color: #718096; cursor: pointer; margin-top: 12px; margin-left: 4px; }
+
+  .edit-form { display: none; margin-top: 14px; border-top: 1px solid #f0f2f5; padding-top: 14px; }
+  .edit-form.visible { display: block; }
+  .edit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .edit-field label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #a0aec0; font-weight: 600; display: block; margin-bottom: 4px; }
+  .edit-field input, .edit-field textarea { width: 100%; border: 1px solid #e2e8f0; border-radius: 6px; padding: 7px 10px; font-size: 13px; color: #2d3748; font-family: inherit; outline: none; transition: border-color 0.2s; }
+  .edit-field input:focus, .edit-field textarea:focus { border-color: #e8b84b; }
+  .edit-field.full { grid-column: 1 / -1; }
+  .edit-actions { margin-top: 10px; }
+
+  .add-btn { position: fixed; bottom: 24px; right: 24px; background: #e8b84b; color: #1a1a2e; border: none; border-radius: 50px; padding: 14px 22px; font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 100; }
+  .add-btn:hover { background: #d4a438; }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; align-items: center; justify-content: center; }
+  .modal-overlay.visible { display: flex; }
+  .modal { background: #fff; border-radius: 12px; padding: 24px; width: 90%; max-width: 540px; max-height: 90vh; overflow-y: auto; }
+  .modal h2 { font-size: 16px; margin-bottom: 16px; color: #1a1a2e; }
+  .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modal-field label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: #a0aec0; font-weight: 600; display: block; margin-bottom: 4px; }
+  .modal-field input, .modal-field textarea { width: 100%; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; font-size: 13px; font-family: inherit; outline: none; }
+  .modal-field input:focus, .modal-field textarea:focus { border-color: #e8b84b; }
+  .modal-field.full { grid-column: 1 / -1; }
+  .modal-btns { display: flex; gap: 8px; margin-top: 16px; }
+  .btn-save { background: #1a1a2e; color: #fff; border: none; border-radius: 8px; padding: 10px 20px; font-weight: 600; cursor: pointer; flex: 1; }
+  .btn-cancel { background: #f0f2f5; color: #4a5568; border: none; border-radius: 8px; padding: 10px 20px; font-weight: 600; cursor: pointer; }
+
+  .empty { text-align: center; padding: 60px 24px; color: #a0aec0; }
+  .empty .icon { font-size: 40px; margin-bottom: 12px; }
+
+  .flag { font-size: 10px; background: #fff5f5; color: #c53030; border: 1px solid #fed7d7; border-radius: 4px; padding: 2px 6px; margin-left: 6px; font-weight: 600; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">IFC</div>
+  <div>
+    <h1>Supplier Directory</h1>
+    <span>Inline Flooring Concepts — AP Reference</span>
+  </div>
+</header>
+
+<div class="search-bar">
+  <div class="search-wrap">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="searchInput" placeholder="Search supplier name, ABN, terms, what they supply..." autocomplete="off">
+    <div class="search-hint">Type anything — supplier name, payment terms, ABN, category</div>
+  </div>
+</div>
+
+<div class="filter-bar" id="filterBar">
+  <button class="filter-btn active" onclick="setFilter('all', this)">All</button>
+  <button class="filter-btn" onclick="setFilter('Materials', this)">Materials</button>
+  <button class="filter-btn" onclick="setFilter('Labour', this)">Labour</button>
+  <button class="filter-btn" onclick="setFilter('Equipment', this)">Equipment Hire</button>
+  <button class="filter-btn" onclick="setFilter('Freight', this)">Freight</button>
+  <button class="filter-btn" onclick="setFilter('Overhead', this)">Overhead</button>
+  <button class="filter-btn" onclick="setFilter('missing', this)">⚠ Terms Missing</button>
+</div>
+
+<div class="stats">
+  <div class="stat"><strong id="totalCount">0</strong>Total Suppliers</div>
+  <div class="stat"><strong id="termsCount">0</strong>Terms Confirmed</div>
+  <div class="stat"><strong id="missingCount">0</strong>Terms Missing</div>
+</div>
+
+<div class="results">
+  <div class="result-count" id="resultCount"></div>
+  <div id="supplierList"></div>
+</div>
+
+<button class="add-btn" onclick="openAddModal()">+ Add Supplier</button>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <h2>Add New Supplier</h2>
+    <div class="modal-grid">
+      <div class="modal-field full"><label>Supplier Name *</label><input type="text" id="mName" placeholder="e.g. FIS Distributors Pty Ltd"></div>
+      <div class="modal-field full"><label>Also Known As</label><input type="text" id="mAka" placeholder="e.g. Intafloors VIC, Intafloors Trade Depot"></div>
+      <div class="modal-field"><label>ABN</label><input type="text" id="mAbn" placeholder="e.g. 82 006 448 522"></div>
+      <div class="modal-field"><label>Phone</label><input type="text" id="mPhone" placeholder="e.g. 03 9768 7248"></div>
+      <div class="modal-field full"><label>Email</label><input type="text" id="mEmail" placeholder="e.g. sales@fisdistributors.com.au"></div>
+      <div class="modal-field full"><label>Address</label><input type="text" id="mAddress" placeholder="e.g. 107 Atlantic Drive, Keysborough VIC 3173"></div>
+      <div class="modal-field full"><label>Payment Terms *</label><input type="text" id="mTerms" placeholder="e.g. 30 Days After EOM"></div>
+      <div class="modal-field full"><label>What They Supply</label><input type="text" id="mSupply" placeholder="e.g. Flooring installation materials and adhesives"></div>
+      <div class="modal-field"><label>Category</label>
+        <select id="mCategory" style="width:100%;border:1px solid #e2e8f0;border-radius:6px;padding:8px 10px;font-size:13px;font-family:inherit;outline:none;">
+          <option value="Materials">Materials</option>
+          <option value="Labour">Labour</option>
+          <option value="Equipment">Equipment Hire</option>
+          <option value="Freight">Freight</option>
+          <option value="Overhead">Overhead</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="modal-field"><label>Notes</label><input type="text" id="mNotes" placeholder="e.g. No GST, Tax Inclusive"></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveNewSupplier()">Save Supplier</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let suppliersData = [
+  { id:1, name:"FIS Distributors Pty Ltd", aka:"Intafloors VIC, Intafloors Trade Depot", abn:"82 006 448 522", phone:"03 9768 7248", email:"sales@fisdistributors.com.au", address:"107 Atlantic Drive, Keysborough VIC 3173", terms:"30 Days After EOM", supply:"Flooring installation materials and adhesives", category:"Materials", notes:"", flag:false },
+  { id:2, name:"Omniserve Pty Ltd", aka:"", abn:"Not stated", phone:"Not stated", email:"Not stated", address:"8 Malcolm Court, Mooroolbark", terms:"Net 7", supply:"IT/email security spam & virus filtering services", category:"Overhead", notes:"ABN illegible on invoice", flag:false },
+  { id:3, name:"A.M.P Packaging", aka:"", abn:"72 272 013 182", phone:"03 9741 0125", email:"amppack@bigpond.net.au", address:"PO Box 1237, Hoppers Crossing VIC 3029", terms:"Net 30th after EOM", supply:"Floor protection rolls/tape packaging materials", category:"Materials", notes:"", flag:false },
+  { id:4, name:"Kelm Hire", aka:"", abn:"66 730 842 936", phone:"03 9534 8904", email:"accounts@kelmhire.com.au", address:"Not stated", terms:"Not stated", supply:"Equipment hire (exhaust fan rental)", category:"Equipment", notes:"", flag:true },
+  { id:5, name:"Karndean International / Designflooring", aka:"", abn:"94 052 427 853", phone:"03 9763 5588", email:"ar@karndean.com.au", address:"835 Stud Road, Knoxfield VIC 3180", terms:"Current month + 30 days", supply:"Vinyl/luxury flooring tile products", category:"Materials", notes:"", flag:false },
+  { id:6, name:"Classic Architectural Group", aka:"", abn:"11 605 804 064", phone:"1300 244 377", email:"info@classic-arch.com", address:"Not stated (multi-city offices)", terms:"COD", supply:"Stair nosing/flooring trim & accessories", category:"Materials", notes:"", flag:false },
+  { id:7, name:"Altro APAC Pty Ltd", aka:"Altro", abn:"23 006 976 852", phone:"03 9764 7000", email:"accounts@altro.com", address:"88 Logis Boulevard, Dandenong VIC 3175", terms:"30 Days from Month End", supply:"Vinyl flooring materials & adhesives", category:"Materials", notes:"", flag:false },
+  { id:8, name:"ACCU Floor Pty Ltd", aka:"", abn:"63 601 239 105", phone:"0439 871 536", email:"Not stated", address:"L1 9 Jimmy Place, Laverton North VIC 3026", terms:"10 days", supply:"Flooring installation labour", category:"Labour", notes:"", flag:false },
+  { id:9, name:"Luiz Paulo Pereira da Costa", aka:"Acemecengenharia", abn:"51 143 172 144", phone:"0416 721 150", email:"acemecengenharia@gmail.com", address:"21 Byron Street, Canterbury VIC 3126", terms:"Not stated", supply:"Weekly flooring installation labour hire", category:"Labour", notes:"", flag:true },
+  { id:10, name:"Triumph Floor Coverings", aka:"", abn:"66 512 665 294", phone:"0407 861 145", email:"accounts@acfloors.com.au", address:"15 Treble Street, Junction Village VIC 3977", terms:"10 days", supply:"Flooring installation labour", category:"Labour", notes:"Derived from invoice dates — not explicitly printed", flag:false },
+  { id:11, name:"Go Ahead Group Holdings Pty Ltd", aka:"", abn:"61 662 093 683", phone:"03 8368 2690", email:"admin@goaheadgroup.com.au", address:"Suite 502, 101 Overton Road, Williams Landing VIC 3027", terms:"Net 14", supply:"Labour hire (flooring installation)", category:"Labour", notes:"", flag:false },
+  { id:12, name:"Airlay International Pty Ltd", aka:"", abn:"45 298 919 420", phone:"03 9359 4705", email:"sales@airlay.com.au", address:"91-115 Link Drive, Campbellfield VIC 3061", terms:"30 days from end of month", supply:"Carpet tile/vinyl plank flooring materials", category:"Materials", notes:"", flag:false },
+  { id:13, name:"Signature Floorcoverings Pty Ltd", aka:"", abn:"45 007 172 938", phone:"03 9401 0888", email:"accounts@signaturefloors.com.au", address:"13 Wurundjeri Drive, Epping VIC 3076", terms:"30 Days End of Month", supply:"Vinyl/carpet flooring materials", category:"Materials", notes:"", flag:false },
+  { id:14, name:"Ali's Caulking Solution Pty Ltd", aka:"", abn:"83 650 938 462", phone:"0411 318 047", email:"alicaulkingcompany@gmail.com", address:"Not stated", terms:"Not stated", supply:"Caulking labour and materials", category:"Labour", notes:"", flag:true },
+  { id:15, name:"Alius Flooring Pty Ltd", aka:"", abn:"71 633 391 367", phone:"0405 756 985", email:"steven@aliusflooring.com", address:"Victoria 3059", terms:"Due on date of invoice", supply:"Carpet installation labour", category:"Labour", notes:"", flag:false },
+  { id:16, name:"Allcare Logistics Pty Ltd", aka:"", abn:"18 091 094 450", phone:"1300 755 135", email:"accounts@allcarelogisticsptyltd.com.au", address:"PO Box 165, Koo Wee Rup VIC 3981", terms:"30 Days After EOM", supply:"Freight and delivery services", category:"Freight", notes:"Derived from invoice dates", flag:false },
+  { id:17, name:"Allgrind Concrete Finishing", aka:"", abn:"43 991 029 851", phone:"0407 682 576", email:"accounts@allgrind.com.au", address:"5 Autumn Grove, Mernda VIC 3754", terms:"Not stated", supply:"Concrete grinding and floor preparation", category:"Labour", notes:"", flag:true },
+  { id:18, name:"Shaw Contract Group Australia Pty Ltd", aka:"", abn:"60 138 198 697", phone:"1800 556 302", email:"accounts.au@shawcontract.com", address:"PO Box 4668, Richmond East VIC 3121", terms:"NET 30 EOM", supply:"Carpet tile products", category:"Materials", notes:"", flag:false },
+  { id:19, name:"Andrew Baker", aka:"Palace Floors", abn:"18 767 602 271", phone:"0412 787 547", email:"ajbakeratpalacefloors@gmail.com", address:"213 Pitt St, Eltham VIC 3095", terms:"10 days", supply:"Flooring installation labour hire", category:"Labour", notes:"", flag:false },
+  { id:20, name:"Romario Antonio", aka:"Antonio Mario, Icon Floors", abn:"87 425 052 905", phone:"0478 186 056", email:"iconfloorsmario38@gmail.com", address:"5/32 Wellington St, St Kilda VIC 3182", terms:"Not stated", supply:"Carpet tile installation labour", category:"Labour", notes:"GST registered — treat as Tax Inclusive per Megan's ruling", flag:true },
+  { id:21, name:"Forbo Floorcoverings Pty Ltd", aka:"", abn:"87 004 533 251", phone:"+61 2 9828 5405", email:"accounts.au@forbo.com", address:"23 Ormsby Place, Wetherill Park NSW 2164", terms:"30 days, base end of month", supply:"Linoleum/vinyl flooring materials", category:"Materials", notes:"", flag:false },
+  { id:22, name:"M.J. Sturgess & Co Pty Ltd", aka:"MJS Floorcoverings", abn:"42 009 753 164", phone:"Not stated", email:"Not stated", address:"35 Dividend Street, Mansfield QLD 4122", terms:"Not stated", supply:"Adhesive/flooring installation materials", category:"Materials", notes:"Hubdoc Tax Exclusive OCR quirk — leave toggle on Tax Inclusive", flag:true },
+  { id:23, name:"Dos Flooring Pty Ltd", aka:"Dos Santos Family Trust", abn:"91 984 519 411", phone:"0409 703 358", email:"Not stated", address:"2 Bower Walk, Chirnside Park VIC 3138", terms:"Strictly 10 Days", supply:"Flooring installation labour", category:"Labour", notes:"", flag:false },
+  { id:24, name:"The Vinyl Guy Pty Ltd", aka:"Stelling Family Trust, Gregor Russell", abn:"29 958 179 686", phone:"0409 687 544", email:"thevinylguy@outlook.com", address:"Factory 5, 51-55 Centre Way, Croydon Sth VIC 3136", terms:"NET 7", supply:"Vinyl flooring installation labour", category:"Labour", notes:"Not GST registered — No Tax", flag:false },
+  { id:25, name:"ScreedPro Vic Pty Ltd", aka:"", abn:"13 635 500 293", phone:"1300 438 786", email:"accountsreceivable@screedpro.com", address:"PO Box 266, Round Corner NSW 2158", terms:"Not stated", supply:"Screed flooring materials/production", category:"Materials", notes:"", flag:true },
+  { id:26, name:"Vic Con Solutions Pty Ltd", aka:"Baskaya Trading Trust", abn:"49 765 432 161", phone:"Not stated", email:"Not stated", address:"PO Box 60, Narre Warren VIC 3805", terms:"Not stated", supply:"Concrete grinding/floor levelling", category:"Labour", notes:"", flag:true },
+  { id:27, name:"National Tiles Co Pty Ltd", aka:"", abn:"57 007 381 599", phone:"03 9646 4333", email:"customerservice@nationaltiles.com.au", address:"541 Graham Street, Port Melbourne VIC 3207", terms:"Not stated", supply:"Floor tile supply", category:"Materials", notes:"4 invoices missing from Xero — action pending", flag:true },
+  { id:28, name:"Kennards Hire Pty Ltd", aka:"Kennards Hire Port Melbourne", abn:"69 001 748 727", phone:"1300 786 808", email:"ar@kennards.com.au", address:"2183 Princes Hwy, Clayton VIC 3168", terms:"30 Days from Statement", supply:"Equipment hire", category:"Equipment", notes:"Duplicate payment $1,991.00 — on hold", flag:false },
+  { id:29, name:"Carl Macdonald", aka:"Carls Flooring", abn:"44 290 321 945", phone:"Not stated", email:"carl.macdonald@live.com", address:"Not stated", terms:"Not stated", supply:"Flooring installation labour", category:"Labour", notes:"", flag:true },
+  { id:30, name:"RLOS Truck & Forklift Hire", aka:"", abn:"52 176 066 713", phone:"0407 135 088", email:"Not stated", address:"23 Herrington Avenue, Carrum Downs VIC 3201", terms:"Net 7", supply:"Truck/forklift hire, delivery", category:"Equipment", notes:"", flag:false },
+  { id:31, name:"Locks Unlimited", aka:"Statewide Epoxy", abn:"45 521 161 015", phone:"0411 493 550", email:"Not stated", address:"PO Box 488, Eltham VIC 3095", terms:"Not stated", supply:"Epoxy flooring/waterproofing services", category:"Labour", notes:"", flag:true },
+  { id:32, name:"TradieCart Pty Ltd", aka:"", abn:"60 631 812 185", phone:"03 9068 0944", email:"orders@tradiecart.com.au", address:"Not stated", terms:"Credit card on order", supply:"Hardware/tiling materials", category:"Materials", notes:"", flag:false },
+  { id:33, name:"Bunnings", aka:"Bunnings Bayswater", abn:"Not stated", phone:"Not stated", email:"Not stated", address:"Not stated", terms:"Not stated", supply:"Hardware and building materials", category:"Materials", notes:"No PDF invoices — e-receipt only", flag:true },
+  { id:34, name:"Oakleaf Software", aka:"Callidus Estimating", abn:"Not stated (US company)", phone:"+1 770-361-4941", email:"billing@callidusestimating.com", address:"15 Rivercreek Xing, Kingston GA 30145, USA", terms:"AutoPay", supply:"Estimating software subscription", category:"Overhead", notes:"", flag:false },
+  { id:35, name:"Mustafa Nasiri", aka:"Hazara Tiling, Waterproofing & Caulking", abn:"37 156 921 798", phone:"0470 228 512", email:"mustafanasiri384@gmail.com", address:"Not stated", terms:"Not stated", supply:"Tiling, waterproofing, caulking labour", category:"Labour", notes:"", flag:true },
+  { id:36, name:"Paul Wilkinson", aka:"", abn:"Not stated", phone:"0402 054 142", email:"paul.w3153@outlook.com", address:"19 Keswick Crescent, Bayswater North VIC 3153", terms:"Not stated", supply:"Labour hire (flooring installation)", category:"Labour", notes:"", flag:true },
+  { id:37, name:"ConnectUs Recruitment", aka:"", abn:"71 732 797 181", phone:"0478 887 091", email:"accounts@connectus.com.au", address:"Level 1, 50 Malop Street, Geelong VIC 3220", terms:"Not stated", supply:"Labour hire/recruitment", category:"Labour", notes:"", flag:true },
+  { id:38, name:"Benjamin Greenland", aka:"Greenlands Flooring", abn:"25 459 791 388", phone:"Not stated", email:"greenlandsflooring@gmail.com", address:"48 Franciscan Ave, Frankston VIC 3199", terms:"Not stated", supply:"Flooring installation labour", category:"Labour", notes:"", flag:true },
+  { id:39, name:"Thistle Flooring Concepts", aka:"", abn:"35 687 558 827", phone:"Not stated", email:"Not stated", address:"Not stated", terms:"NET 7", supply:"Flooring installation labour", category:"Labour", notes:"", flag:false },
+  { id:40, name:"CTA (VIC) Pty Ltd", aka:"CTA GROUP", abn:"37 142 917 584", phone:"1300 282 282", email:"hanh.vu@ctagroup.com.au", address:"45 Logistics Street, Keilor Park VIC 3042", terms:"Customer Prepaid", supply:"Steel/matting products supply", category:"Materials", notes:"", flag:false },
+  { id:41, name:"Integra Surfaces Pty Ltd", aka:"", abn:"16 625 441 732", phone:"0412 944 030", email:"Admin@integrasurfaces.com.au", address:"44 Metrolink Cct, Campbellfield VIC 3061", terms:"Credit card / paid on receipt", supply:"Flooring surfaces supply", category:"Materials", notes:"", flag:false },
+  { id:42, name:"TLB Flooring Pty Ltd", aka:"Taylor LeBlanc", abn:"46 648 062 364", phone:"0490 458 421", email:"taylor.lebblanc55@gmail.com", address:"3/224 Rathmines St, Fairfield VIC 3078", terms:"Not stated", supply:"Flooring installation labour", category:"Labour", notes:"", flag:true },
+  { id:43, name:"ANZ Flooring Pty Ltd", aka:"Armstrong Flooring", abn:"57 659 692 421", phone:"1800 632 624", email:"ar@anzflooring.com", address:"29-39 Mills Road, Braeside VIC 3195", terms:"EOM 30 days", supply:"Vinyl/rubber flooring products", category:"Materials", notes:"", flag:false },
+  { id:44, name:"Interface Aust Pty Limited", aka:"Interface Australia", abn:"39 000 692 026", phone:"1800 804 361", email:"customer.services@interface.com", address:"PO Box 1691, Campbelltown NSW 2560", terms:"30 Days Net After Mth of Inv", supply:"Carpet tile products", category:"Materials", notes:"", flag:false },
+  { id:45, name:"Milliken (Australia) Pty Ltd", aka:"Milliken", abn:"35 605 606 148", phone:"Not stated", email:"millikenanzcs@milliken.com", address:"171 Briens Rd, Northmead NSW 2152", terms:"Net 30 Days", supply:"Carpet tile/backing materials", category:"Materials", notes:"", flag:false },
+  { id:46, name:"Tessari Floors", aka:"Nathan Tessari", abn:"78 672 792 904", phone:"0434 389 959", email:"tessarifloors@hotmail.com", address:"3 Milestone Street, Greenvale VIC 3059", terms:"Not stated", supply:"Vinyl flooring installation labour", category:"Labour", notes:"", flag:true },
+  { id:47, name:"Desmond McNeill", aka:"Dezzy", abn:"13 462 808 449", phone:"0408 965 110", email:"Not stated", address:"Not stated", terms:"Not stated", supply:"Urgent/weekend flooring labour", category:"Labour", notes:"", flag:true },
+  { id:48, name:"Richard D'Antonio", aka:"Icon Floors", abn:"95 978 715 822", phone:"0422 253 932", email:"richard@iconfloors.com", address:"113 South St, Hadfield VIC 3046", terms:"Not stated", supply:"Carpet/vinyl installation, floor prep labour", category:"Labour", notes:"", flag:true },
+  { id:49, name:"John Mulder Carpet Services", aka:"", abn:"30 278 556 049", phone:"0407 902 603", email:"muljoka@bigpond.com", address:"10 Captain Cook Close, Skye VIC 3977", terms:"Not stated", supply:"Carpet installation labour", category:"Labour", notes:"", flag:true },
+  { id:50, name:"Brad Healey", aka:"", abn:"33 179 901 071", phone:"0451 177 912", email:"Not stated", address:"8 Mondana Way, Mt. Martha VIC 3934", terms:"Nett 7 days", supply:"Flooring installation labour", category:"Labour", notes:"", flag:false },
+  { id:51, name:"Elite Carpet Installations Pty Ltd", aka:"Scott Mortimer", abn:"17 614 143 403", phone:"Not stated", email:"Not stated", address:"Not stated", terms:"Nett 7 days", supply:"Vinyl plank installation/floor prep", category:"Labour", notes:"", flag:false },
+  { id:52, name:"Cougar Knight", aka:"", abn:"Not stated", phone:"Not stated", email:"cougarknight23@gmail.com", address:"Not stated", terms:"Not stated", supply:"Labour hire", category:"Labour", notes:"Invoice was illegible photo — most details unconfirmed", flag:true },
+  { id:53, name:"Samir Arian", aka:"Reza Tiling", abn:"17 265 187 902", phone:"Not stated", email:"samirarian99@gmail.com", address:"Not stated", terms:"Not stated", supply:"Tiling labour (waterproofing, screeding, grouting)", category:"Labour", notes:"", flag:true },
+  { id:54, name:"Architectural Floor Coverings Pty Ltd", aka:"ARC Floors", abn:"64 651 972 379", phone:"0451 786 411", email:"matt@arcfloors.com", address:"12A Hemsley Place, Coledale NSW 2515", terms:"Not stated", supply:"Floor grinding & sealing services", category:"Labour", notes:"", flag:true },
+  { id:55, name:"Forkforce", aka:"Fork Force Australia Pty Ltd", abn:"76 088 186 065", phone:"03 8903 8100", email:"FFAReceivables@forkforce.com", address:"23 Monash Dr, Dandenong South VIC 3175", terms:"30 Days from Statement", supply:"Equipment hire (forklift/reach truck)", category:"Equipment", notes:"", flag:false },
+  { id:56, name:"Any Direction Pty Ltd", aka:"", abn:"28 620 573 739", phone:"0433 202 690", email:"anydirectioncarpet@gmail.com", address:"59 Finniss-Clayton Rd, Finniss SA 5255", terms:"Not stated", supply:"Timber floor repair services", category:"Labour", notes:"", flag:true },
+  { id:57, name:"EastLink", aka:"", abn:"Not stated", phone:"03 9955 1400", email:"Not stated", address:"Not stated", terms:"Auto-debit on due date", supply:"Toll road account fees", category:"Overhead", notes:"", flag:false },
+  { id:58, name:"Business Fuel Cards Pty Ltd", aka:"FleetCard", abn:"99 167 721 106", phone:"1300 881 246", email:"customer@bfcards.com.au", address:"GPO Box 3852, Sydney NSW 2001", terms:"Direct debit on due date", supply:"Fuel card account", category:"Overhead", notes:"", flag:false },
+  { id:59, name:"TCS Repair Solutions Pty Ltd", aka:"Victoria TCS", abn:"54 613 024 570", phone:"0422 486 249", email:"admin@tcsrepairsolutions.com.au", address:"516 Hampton Street, Hampton VIC 3188", terms:"Not stated", supply:"Tile/floor repair services", category:"Labour", notes:"", flag:true },
+  { id:60, name:"Vaquero Commercial Flooring Installation Pty Ltd", aka:"", abn:"81 665 295 778", phone:"Not stated", email:"admin@vaquerocommercialflooring.com.au", address:"145 Albert Ave, Boronia VIC 3155", terms:"Not stated", supply:"Flooring installation labour", category:"Labour", notes:"", flag:true },
+  { id:61, name:"FP Floors Pty Ltd", aka:"", abn:"74 642 688 140", phone:"0437 685 545", email:"francispirie8@hotmail.com", address:"Not stated", terms:"Not stated", supply:"Flooring installation labour", category:"Labour", notes:"", flag:true },
+  { id:62, name:"Revert Group Holdings Pty Ltd", aka:"Revert Group", abn:"50 681 357 880", phone:"Not stated", email:"Not stated", address:"414 Sommerville Road, Tottenham VIC 3012", terms:"Not stated", supply:"Waste removal/bin hire", category:"Overhead", notes:"CreditWatch member — chases overdue accounts actively", flag:true },
+  { id:63, name:"Koala Tiling", aka:"Mohammad Jawad Sharifi", abn:"81 771 064 132", phone:"Not stated", email:"Not stated", address:"46 Crimson Dr, Doveton VIC 3177", terms:"Not stated", supply:"Tiling installation labour", category:"Labour", notes:"", flag:true },
+  { id:64, name:"Peninsula Concrete Dust Removal", aka:"", abn:"36 109 756 072", phone:"0477 711 729", email:"peninsulaconcdust@outlook.com", address:"Not stated", terms:"Net 7", supply:"Concrete dust removal & disposal", category:"Labour", notes:"", flag:false },
+  { id:65, name:"OneCentra Solutions Pvt Ltd", aka:"", abn:"GST 27AACCO2241A1Z3 (India — no ABN)", phone:"+91 70307 33440", email:"sree@onecentra.com", address:"104 Spathodea, Nyati Estate, Pune, India", terms:"Not stated", supply:"Offshore planning/estimation services", category:"Overhead", notes:"Indian entity — no ABN", flag:true },
+  { id:66, name:"Kerry Sheehan Carpet Laying Services", aka:"", abn:"91 903 610 534", phone:"0419 656 713", email:"Not stated", address:"130 Edward Road, Chirnside Park VIC 3116", terms:"Not stated", supply:"Carpet laying labour", category:"Labour", notes:"", flag:true },
+  { id:67, name:"BCS Maintenance Pty Ltd", aka:"", abn:"78 309 243 606", phone:"0434 516 341", email:"bcsmaintenance2024@gmail.com", address:"63 Hope Street, Bunyip VIC 3815", terms:"Not stated", supply:"Stainless steel plate supply", category:"Materials", notes:"", flag:true },
+  { id:68, name:"Jordan Goulimis", aka:"Jordan Flooring", abn:"94 451 794 886", phone:"0434 037 646", email:"jgoulimis17@gmail.com", address:"Not stated", terms:"NET 0", supply:"Carpet installation labour", category:"Labour", notes:"", flag:false },
+  { id:69, name:"Corey Rose", aka:"", abn:"32 672 300 180", phone:"Not stated", email:"coreyrosecd13@gmail.com", address:"18 Nicholson-Sarsfield Road, Nicholson VIC 3882", terms:"Not stated", supply:"Flooring installation labour", category:"Labour", notes:"", flag:true },
+  { id:70, name:"Metro Express (VIC) Pty Ltd", aka:"Metro Express", abn:"35 081 811 921", phone:"03 9311 4944", email:"ar@metroexpress.com.au", address:"5/31-39 West Circuit, Sunshine West VIC 3020", terms:"NETT 14 Days", supply:"Freight/courier delivery", category:"Freight", notes:"Bundle multiple jobs — use Metro Express 6-digit job numbers, not IFC 4-digit codes. Cannot reissue with PO numbers. Code to 5-5000 Freight.", flag:false },
+  { id:71, name:"Gloat Pty Ltd", aka:"Gloat Flooring", abn:"68 980 909 887", phone:"0421 701 991", email:"gloatptyltd@y7mail.com", address:"2 St Clems St, St Helena VIC 3088", terms:"Not stated", supply:"Flooring installation labour", category:"Labour", notes:"", flag:true },
+  { id:72, name:"Alpha Commercial Maintenance Pty Ltd", aka:"Alpha Commercial", abn:"63 620 020 500", phone:"0425 776 623", email:"info@alphacm.com.au", address:"Not stated", terms:"Due date specified per invoice", supply:"Tactile/nosing/threshold installation", category:"Labour", notes:"IGNITIONPAY $1,650 parked — confirm with Megan", flag:false },
+  { id:73, name:"Troy Kampus", aka:"", abn:"28 373 634 170", phone:"Not stated", email:"Not stated", address:"68 Galloway Dr, Mernda VIC 3754", terms:"Not stated", supply:"Carpet tile installation labour", category:"Labour", notes:"Contractor via AP (not payroll). Super shifted to weekly from 1 Jul 2026.", flag:true },
+  { id:74, name:"Nick Cunningham", aka:"Elite Timber Co", abn:"21 544 897 633", phone:"Not stated", email:"nickcunningham94@outlook.com", address:"Not stated", terms:"Payment due within 10 days", supply:"Timber floor repair labour", category:"Labour", notes:"", flag:false },
+  { id:75, name:"Artistic Floors", aka:"", abn:"97 980 800 738", phone:"0400 899 992", email:"info@artistic-floors.com.au", address:"9/64 Easey Street, Collingwood VIC", terms:"Due on completion", supply:"Floor sanding and polishing", category:"Labour", notes:"", flag:false },
+  { id:76, name:"Robert Dixon", aka:"Billy Dixon", abn:"Not stated", phone:"Not stated", email:"billydixon025@hotmail.com", address:"Not stated", terms:"Not stated", supply:"Carpet installation labour", category:"Labour", notes:"Invoice illegible — PO screenshot only", flag:true },
+  { id:77, name:"Thomas Aidan Snowdon", aka:"", abn:"96 700 381 304", phone:"0437 747 875", email:"tomsnowdon@hotmail.com", address:"3/37 Valencia St, Glenroy VIC 3046", terms:"NET 30", supply:"Flooring installation labour", category:"Labour", notes:"", flag:false },
+  { id:78, name:"Marcus Raymer", aka:"", abn:"86 187 782 312", phone:"0403 743 603", email:"marcusraymer1@gmail.com", address:"Not stated", terms:"Not stated", supply:"Waterproofing/vinyl coving installation labour", category:"Labour", notes:"", flag:true },
+  { id:79, name:"Korb Pty Ltd", aka:"", abn:"26 159 533 454", phone:"1300 005 672", email:"info@korb.au", address:"17 Anderson Rd, Thornbury VIC 3071", terms:"Immediate Payment", supply:"Tactile ground indicator supply & install", category:"Materials", notes:"", flag:false },
+];
+
+// Load any locally saved edits/additions
+function loadLocalData() {
+  try {
+    const saved = localStorage.getItem('ifc_suppliers');
+    if (saved) {
+      const local = JSON.parse(saved);
+      local.forEach(s => {
+        const idx = suppliersData.findIndex(x => x.id === s.id);
+        if (idx >= 0) suppliersData[idx] = s;
+        else suppliersData.push(s);
+      });
+    }
+  } catch(e) {}
+}
+
+function saveLocal(supplier) {
+  try {
+    const saved = localStorage.getItem('ifc_suppliers');
+    const local = saved ? JSON.parse(saved) : [];
+    const idx = local.findIndex(x => x.id === supplier.id);
+    if (idx >= 0) local[idx] = supplier;
+    else local.push(supplier);
+    localStorage.setItem('ifc_suppliers', JSON.stringify(local));
+  } catch(e) {}
+}
+
+let currentFilter = 'all';
+let currentQuery = '';
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+function termsBadgeClass(terms) {
+  if (!terms || terms === 'Not stated') return 'unknown';
+  const t = terms.toLowerCase();
+  if (t.includes('eom') || t.includes('end of month')) return 'eom';
+  if (t.includes('prepaid') || t.includes('cod') || t.includes('credit card') || t.includes('immediate') || t.includes('autopay') || t.includes('debit')) return 'prepaid';
+  return '';
+}
+
+function search(q, filter) {
+  return suppliersData.filter(s => {
+    const matchFilter = filter === 'all' ? true :
+      filter === 'missing' ? (!s.terms || s.terms === 'Not stated') :
+      s.category === filter;
+    if (!matchFilter) return false;
+    if (!q) return true;
+    const ql = q.toLowerCase();
+    return [s.name, s.aka, s.abn, s.terms, s.supply, s.category, s.notes, s.email, s.phone, s.address]
+      .some(f => f && f.toLowerCase().includes(ql));
+  });
+}
+
+function highlight(text, q) {
+  if (!q || !text) return text || '';
+  const esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(new RegExp(`(${esc})`, 'gi'), '<mark style="background:#fef9e7;border-radius:2px;padding:0 1px">$1</mark>');
+}
+
+function render() {
+  const results = search(currentQuery, currentFilter);
+  const list = document.getElementById('supplierList');
+  const count = document.getElementById('resultCount');
+  const total = suppliersData.length;
+  const withTerms = suppliersData.filter(s => s.terms && s.terms !== 'Not stated').length;
+  document.getElementById('totalCount').textContent = total;
+  document.getElementById('termsCount').textContent = withTerms;
+  document.getElementById('missingCount').textContent = total - withTerms;
+
+  if (results.length === 0) {
+    list.innerHTML = `<div class="empty"><div class="icon">🔍</div><div>No suppliers found</div></div>`;
+    count.textContent = '';
+    return;
+  }
+  count.textContent = currentQuery ? `${results.length} result${results.length !== 1 ? 's' : ''} for "${currentQuery}"` : `Showing ${results.length} of ${total} suppliers`;
+
+  list.innerHTML = results.map(s => {
+    const q = currentQuery;
+    const badgeClass = termsBadgeClass(s.terms);
+    return `
+    <div class="card" id="card-${s.id}">
+      <div class="card-header" onclick="toggleCard(${s.id})">
+        <span class="supplier-num">${s.id}</span>
+        <div style="flex:1;min-width:0">
+          <div class="supplier-name">${highlight(s.name, q)}${s.flag ? '<span class="flag">⚠ follow-up</span>' : ''}</div>
+          ${s.aka ? `<div class="supplier-sub">${highlight(s.aka, q)}</div>` : ''}
+        </div>
+        <span class="terms-badge ${badgeClass}">${highlight(s.terms || 'Not stated', q)}</span>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="card-body" id="body-${s.id}">
+        <div class="terms-highlight">
+          <label>Payment Terms</label>
+          <div class="val">${s.terms || 'Not stated'}</div>
+        </div>
+        <div class="detail-grid">
+          <div class="detail-item"><label>ABN</label><div class="val">${highlight(s.abn || 'Not stated', q)}</div></div>
+          <div class="detail-item"><label>Category</label><div class="val">${s.category}</div></div>
+          <div class="detail-item"><label>Phone</label><div class="val">${highlight(s.phone || 'Not stated', q)}</div></div>
+          <div class="detail-item"><label>Email</label><div class="val">${highlight(s.email || 'Not stated', q)}</div></div>
+          <div class="detail-item full"><label>Address</label><div class="val">${highlight(s.address || 'Not stated', q)}</div></div>
+          <div class="detail-item full"><label>What They Supply</label><div class="val">${highlight(s.supply || '—', q)}</div></div>
+          ${s.notes ? `<div class="detail-item full"><label>Notes</label><div class="val" style="color:#c05621">${highlight(s.notes, q)}</div></div>` : ''}
+        </div>
+        <div>
+          <button class="edit-btn" onclick="openEdit(${s.id})">✏ Edit</button>
+        </div>
+        <div class="edit-form" id="edit-${s.id}">
+          <div class="edit-grid">
+            <div class="edit-field full"><label>Supplier Name</label><input type="text" id="e-name-${s.id}" value="${s.name.replace(/"/g,'&quot;')}"></div>
+            <div class="edit-field full"><label>Also Known As</label><input type="text" id="e-aka-${s.id}" value="${(s.aka||'').replace(/"/g,'&quot;')}"></div>
+            <div class="edit-field"><label>ABN</label><input type="text" id="e-abn-${s.id}" value="${(s.abn||'').replace(/"/g,'&quot;')}"></div>
+            <div class="edit-field"><label>Phone</label><input type="text" id="e-phone-${s.id}" value="${(s.phone||'').replace(/"/g,'&quot;')}"></div>
+            <div class="edit-field full"><label>Email</label><input type="text" id="e-email-${s.id}" value="${(s.email||'').replace(/"/g,'&quot;')}"></div>
+            <div class="edit-field full"><label>Address</label><input type="text" id="e-address-${s.id}" value="${(s.address||'').replace(/"/g,'&quot;')}"></div>
+            <div class="edit-field full"><label>Payment Terms</label><input type="text" id="e-terms-${s.id}" value="${(s.terms||'').replace(/"/g,'&quot;')}"></div>
+            <div class="edit-field full"><label>What They Supply</label><input type="text" id="e-supply-${s.id}" value="${(s.supply||'').replace(/"/g,'&quot;')}"></div>
+            <div class="edit-field"><label>Category</label>
+              <select id="e-cat-${s.id}">
+                ${['Materials','Labour','Equipment','Freight','Overhead','Other'].map(c=>`<option value="${c}" ${s.category===c?'selected':''}>${c}</option>`).join('')}
+              </select>
+            </div>
+            <div class="edit-field"><label>Notes</label><input type="text" id="e-notes-${s.id}" value="${(s.notes||'').replace(/"/g,'&quot;')}"></div>
+          </div>
+          <div class="edit-actions">
+            <button class="save-btn" onclick="saveEdit(${s.id})">Save</button>
+            <button class="cancel-btn" onclick="closeEdit(${s.id})">Cancel</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleCard(id) {
+  const card = document.getElementById(`card-${id}`);
+  card.classList.toggle('open');
+}
+
+function openEdit(id) {
+  document.getElementById(`edit-${id}`).classList.add('visible');
+}
+
+function closeEdit(id) {
+  document.getElementById(`edit-${id}`).classList.remove('visible');
+}
+
+function saveEdit(id) {
+  const s = suppliersData.find(x => x.id === id);
+  if (!s) return;
+  s.name = document.getElementById(`e-name-${id}`).value.trim();
+  s.aka = document.getElementById(`e-aka-${id}`).value.trim();
+  s.abn = document.getElementById(`e-abn-${id}`).value.trim();
+  s.phone = document.getElementById(`e-phone-${id}`).value.trim();
+  s.email = document.getElementById(`e-email-${id}`).value.trim();
+  s.address = document.getElementById(`e-address-${id}`).value.trim();
+  s.terms = document.getElementById(`e-terms-${id}`).value.trim();
+  s.supply = document.getElementById(`e-supply-${id}`).value.trim();
+  s.category = document.getElementById(`e-cat-${id}`).value;
+  s.notes = document.getElementById(`e-notes-${id}`).value.trim();
+  s.flag = !s.terms || s.terms === 'Not stated';
+  saveLocal(s);
+  closeEdit(id);
+  render();
+}
+
+function openAddModal() {
+  document.getElementById('modalOverlay').classList.add('visible');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('visible');
+  ['mName','mAka','mAbn','mPhone','mEmail','mAddress','mTerms','mSupply','mNotes'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+}
+
+function saveNewSupplier() {
+  const name = document.getElementById('mName').value.trim();
+  if (!name) { alert('Supplier name is required.'); return; }
+  const newId = Math.max(...suppliersData.map(s => s.id)) + 1;
+  const terms = document.getElementById('mTerms').value.trim();
+  const s = {
+    id: newId,
+    name,
+    aka: document.getElementById('mAka').value.trim(),
+    abn: document.getElementById('mAbn').value.trim() || 'Not stated',
+    phone: document.getElementById('mPhone').value.trim() || 'Not stated',
+    email: document.getElementById('mEmail').value.trim() || 'Not stated',
+    address: document.getElementById('mAddress').value.trim() || 'Not stated',
+    terms: terms || 'Not stated',
+    supply: document.getElementById('mSupply').value.trim(),
+    category: document.getElementById('mCategory').value,
+    notes: document.getElementById('mNotes').value.trim(),
+    flag: !terms,
+  };
+  suppliersData.push(s);
+  saveLocal(s);
+  closeModal();
+  render();
+}
+
+document.getElementById('searchInput').addEventListener('input', function() {
+  currentQuery = this.value.trim();
+  render();
+});
+
+document.getElementById('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+loadLocalData();
+render();
+</script>
+</body>
+</html>
